@@ -13,8 +13,12 @@ from dataclasses import dataclass
 
 from miniload.schemas import RunResultsResponse
 
-# Strip well-known percentile labels (p50, p95, p99, p99.9) before scanning numbers
-_LABEL_PATTERN = re.compile(r"\bp(?:50|75|90|95|99(?:\.9)?)\b", re.IGNORECASE)
+# Strip well-known percentile labels (p50, p95, p99, p99.9) and worker identifiers
+# (e.g., worker-1, worker-2) before scanning numeric claims.
+_LABEL_PATTERN = re.compile(
+    r"\b(?:p(?:50|75|90|95|99(?:\.9)?)|worker[-_]\d+)\b",
+    re.IGNORECASE,
+)
 # Match integers, decimals, and comma-formatted numbers (e.g., 1,234.56)
 _NUMBER_PATTERN = re.compile(r"(?<![A-Za-z_])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?![A-Za-z_])")
 
