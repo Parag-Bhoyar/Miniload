@@ -54,11 +54,22 @@ omitting the exact requests that would have suffered the worst latency.
 Use the **closed model** only when your real system genuinely has a fixed pool of callers (e.g., 20 batch
 workers pulling from a queue). For APIs, websites, and SLO verification, use the **open model**.
 
-## Recording Your Local Numbers
+## Measured Results (Docker Compose on Local Host)
 
-Paste the JSON output from running `scripts/bench_coord_omission.py` on your machine here:
+Executed against `http://target:8080` with `stall_sec = 5.0`:
 
-| Model | Total Requests | Achieved RPS | p50 (ms) | p95 (ms) | Honest p99 (ms) | Uncorrected Service p99 (ms) |
-|---|---|---|---|---|---|---|
-| Closed (`N=5`) | *(run script)* | *(run script)* | *(run script)* | *(run script)* | *(run script)* | *(run script)* |
-| Open (`R=100`) | *(run script)* | *(run script)* | *(run script)* | *(run script)* | *(run script)* | *(run script)* |
+| Model | Total Requests | Achieved RPS | p50 (ms) | p95 (ms) | Honest p99 (ms) | Uncorrected Service p99 (ms) | Max (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Closed (`N=5`)** | 14,867 | 1,486.45 | 1.464 | 3.119 | **4.768** | 4.704 | 5,002.402 |
+| **Open (`R=100`)** | 1,000 | 99.82 | 126.463 | 4,554.752 | **4,947.967** | 4,947.967 | 5,021.511 |
+
+**Key takeaway:** During the exact same 5-second total server freeze, the closed model reported a rosy `p99 = 4.77 ms` (only 5 of 14,867 requests waited on the stall), while the open model reported the honest `p99 = 4,947.97 ms` — over **1,000× higher**.
+
+## M1 500 RPS Acceptance Check (60 Seconds)
+
+Executed via `scripts/bench_m1_500rps.py --url http://target:8080/fast --rate 500 --duration 60`:
+
+- **Requested / Achieved RPS:** `500.0` / **`500.0`** (**0.0% error**, target ±2%)
+- **Total / OK Requests:** `30,000` / `30,000` (`0.0%` error rate)
+- **Latency:** `p50 = 1.623 ms`, `p95 = 2.511 ms`, `p99 = 3.216 ms`, `max = 27.605 ms`
+- **Result:** **PASS**

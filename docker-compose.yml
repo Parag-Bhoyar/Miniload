@@ -1,0 +1,120 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: miniload
+      POSTGRES_PASSWORD: miniload
+      POSTGRES_DB: miniload
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U miniload -d miniload"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  target:
+    build: .
+    command: ["uvicorn", "miniload.target.app:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      MINILOAD_OWNERSHIP_TOKEN: ${MINILOAD_OWNERSHIP_TOKEN:-miniload-local-owner-token}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  controller:
+    build: .
+    command: >
+      sh -c "alembic upgrade head &&
+      uvicorn miniload.controller.app:app --host 0.0.0.0 --port 8000"
+    environment:
+      MINILOAD_DATABASE_URL: postgresql+psycopg://miniload:miniload@postgres:5432/miniload
+      MINILOAD_API_KEYS: ${MINILOAD_API_KEYS:-dev-api-key-change-me}
+      MINILOAD_ALLOWED_HOSTS: ${MINILOAD_ALLOWED_HOSTS:-target,127.0.0.1,localhost}
+      MINILOAD_OWNERSHIP_TOKEN: ${MINILOAD_OWNERSHIP_TOKEN:-miniload-local-owner-token}
+      MINILOAD_REQUIRE_OWNERSHIP_TOKEN: ${MINILOAD_REQUIRE_OWNERSHIP_TOKEN:-true}
+      MINILOAD_HEARTBEAT_INTERVAL_SEC: "1.0"
+      MINILOAD_WORKER_STALE_SEC: "4.0"
+      MINILOAD_COMMAND_POLL_SEC: "0.5"
+      MINILOAD_STOP_TIMEOUT_SEC: "3.0"
+      MINILOAD_LLM_API_URL: ${MINILOAD_LLM_API_URL:-}
+      MINILOAD_LLM_API_KEY: ${MINILOAD_LLM_API_KEY:-}
+      MINILOAD_LLM_MODEL: ${MINILOAD_LLM_MODEL:-gpt-4o-mini}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      target:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  worker-1:
+    build: .
+    command: ["python", "-m", "miniload.worker.service"]
+    environment:
+      MINILOAD_WORKER_ID: worker-1
+      MINILOAD_CONTROLLER_URL: http://controller:8000
+      MINILOAD_COMMAND_POLL_SEC: "0.5"
+      MINILOAD_ALLOWED_HOSTS: ${MINILOAD_ALLOWED_HOSTS:-target,127.0.0.1,localhost}
+    depends_on:
+      controller:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker-2:
+    build: .
+    command: ["python", "-m", "miniload.worker.service"]
+    environment:
+      MINILOAD_WORKER_ID: worker-2
+      MINILOAD_CONTROLLER_URL: http://controller:8000
+      MINILOAD_COMMAND_POLL_SEC: "0.5"
+      MINILOAD_ALLOWED_HOSTS: ${MINILOAD_ALLOWED_HOSTS:-target,127.0.0.1,localhost}
+    depends_on:
+      controller:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker-3:
+    build: .
+    command: ["python", "-m", "miniload.worker.service"]
+    environment:
+      MINILOAD_WORKER_ID: worker-3
+      MINILOAD_CONTROLLER_URL: http://controller:8000
+      MINILOAD_COMMAND_POLL_SEC: "0.5"
+      MINILOAD_ALLOWED_HOSTS: ${MINILOAD_ALLOWED_HOSTS:-target,127.0.0.1,localhost}
+    depends_on:
+      controller:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    command: >
+      streamlit run miniload/dashboard/app.py
+      --server.address 0.0.0.0
+      --server.port 8501
+      --server.headless true
+    environment:
+      MINILOAD_CONTROLLER_URL: http://controller:8000
+      MINILOAD_API_KEYS: ${MINILOAD_API_KEYS:-dev-api-key-change-me}
+    ports:
+      - "8501:8501"
+    depends_on:
+      controller:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

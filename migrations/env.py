@@ -16,7 +16,7 @@ if config.config_file_name is not None:
 
 # Always allow MINILOAD_DATABASE_URL to override alembic.ini
 settings = get_settings()
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", settings.normalized_database_url)
 
 target_metadata = Base.metadata
 
