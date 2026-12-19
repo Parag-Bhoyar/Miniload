@@ -12,6 +12,7 @@ import streamlit as st
 
 CONTROLLER_URL = os.getenv("MINILOAD_CONTROLLER_URL", "http://localhost:8000").rstrip("/")
 DEFAULT_API_KEY = os.getenv("MINILOAD_API_KEYS", "dev-api-key-change-me").split(",")[0].strip()
+DEFAULT_TARGET_URL = os.getenv("MINILOAD_DEFAULT_TARGET_URL", "http://target:8080/fast")
 
 st.set_page_config(page_title="MiniLoad Dashboard", layout="wide")
 st.title("MiniLoad — Distributed Load Testing Dashboard")
@@ -58,7 +59,7 @@ with col_w:
 with col_launch:
     st.subheader("Start a New Test")
     with st.form("start_test"):
-        target_url = st.text_input("Target URL", "http://target:8080/fast")
+        target_url = st.text_input("Target URL", DEFAULT_TARGET_URL)
         mode = st.selectbox("Mode", ["open", "closed"])
         rate_rps = st.number_input("Rate (RPS, open mode)", min_value=1.0, value=150.0, step=10.0)
         vus = st.number_input("Virtual Users (closed mode)", min_value=1, value=20, step=1)

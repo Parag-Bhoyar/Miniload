@@ -12,7 +12,7 @@ from miniload.models import Base
 
 
 def make_engine(database_url: str | None = None) -> Engine:
-    url = database_url or get_settings().database_url
+    url = database_url or get_settings().normalized_database_url
     connect_args = {}
     if url.startswith("sqlite"):
         connect_args["check_same_thread"] = False

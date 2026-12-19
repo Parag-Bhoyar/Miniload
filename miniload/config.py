@@ -3,8 +3,18 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import os
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_database_url(url: str) -> str:
+    """Ensure Railway/Heroku postgres:// or postgresql:// URLs use psycopg v3 driver."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://") and "+psycopg" not in url.split("://", 1)[0]:
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
 
 
 class Settings(BaseSettings):
@@ -44,6 +54,13 @@ class Settings(BaseSettings):
 
     # Client defaults
     controller_url: str = "http://localhost:8000"
+
+    @property
+    def normalized_database_url(self) -> str:
+        raw = self.database_url
+        if "localhost:5432" in raw and os.getenv("DATABASE_URL"):
+            raw = os.environ["DATABASE_URL"]
+        return normalize_database_url(raw)
 
     @property
     def api_key_set(self) -> set[str]:
