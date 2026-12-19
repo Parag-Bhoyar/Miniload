@@ -95,6 +95,13 @@ def main() -> None:
 
     _run_migrations_with_retry()
 
+    if os.getenv("MINILOAD_EMBED_TARGET", "false").lower() in ("1", "true", "yes"):
+        _spawn(
+            "target",
+            ["uvicorn", "miniload.target.app:app", "--host", "127.0.0.1", "--port", "8080"],
+        )
+        _wait_for_controller("http://127.0.0.1:8080/health", timeout_sec=20.0)
+
     ctrl_env = {"MINILOAD_CONTROLLER_URL": "http://127.0.0.1:8000"}
     ctrl = _spawn(
         "controller",
@@ -136,10 +143,11 @@ def main() -> None:
         extra_env={"MINILOAD_CONTROLLER_URL": "http://127.0.0.1:8000"},
     )
 
-    # Monitor critical processes (controller & dashboard)
+    # Monitor critical processes (controller, dashboard, and embedded target if enabled)
+    critical = {"controller", "dashboard", "target"}
     try:
         while not SHUTTING_DOWN:
-            for name, proc in ((n, p) for n, p in PROCS if n in ("controller", "dashboard")):
+            for name, proc in ((n, p) for n, p in PROCS if n in critical):
                 rc = proc.poll()
                 if rc is not None:
                     print(f"[launcher] Critical process '{name}' exited with code {rc}.", flush=True)
